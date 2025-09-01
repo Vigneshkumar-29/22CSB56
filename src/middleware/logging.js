@@ -36,7 +36,7 @@ export const Log = async (stack, level, packageName, message) => {
     await axios(config);
     
     // Don't use console.log as per requirements - but we can still log locally for development
-    if (process.env.NODE_ENV === 'development') {
+    if (import.meta.env.DEV) {
       // Only for development debugging
       const timestamp = new Date().toISOString();
       const logMessage = `[${timestamp}] [${level.toUpperCase()}] [${packageName}] ${message}`;
@@ -48,7 +48,7 @@ export const Log = async (stack, level, packageName, message) => {
         console.info(logMessage);
       }
     }
-  } catch (error) {
+  } catch (logError) {
     // If logging fails, we need to handle it gracefully
     // Store failed logs in localStorage for retry later
     const failedLog = {
@@ -57,7 +57,7 @@ export const Log = async (stack, level, packageName, message) => {
       package: packageName,
       message,
       timestamp: new Date().toISOString(),
-      error: error.message
+      error: logError.message
     };
     
     const failedLogs = JSON.parse(localStorage.getItem('failedLogs') || '[]');
@@ -79,8 +79,10 @@ export const retryFailedLogs = async () => {
   for (const log of failedLogs) {
     try {
       await Log(log.stack, log.level, log.package, log.message);
-    } catch (error) {
+    } catch (retryError) {
+      // Keep the log for next retry if it fails again
       retriedLogs.push(log);
+      console.warn('Failed to retry log:', retryError.message);
     }
   }
   
